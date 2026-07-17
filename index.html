@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AREA//SCAN — พื้นที่ใต้กราฟการเคลื่อนที่</title>
+<style>
+  :root{
+    --bg:#04060f;
+    --bg2:#0a1230;
+    --panel:rgba(10,20,48,0.72);
+    --grid:rgba(72,132,255,0.12);
+    --cyan:#3df2ff;
+    --cyan-dim:#1b8fa8;
+    --purple:#b478ff;
+    --pink:#ff5cd0;
+    --green:#5cffb0;
+    --amber:#ffc857;
+    --red:#ff5c72;
+    --txt:#cfe4ff;
+    --txt-dim:#7d94c4;
+    --glow:0 0 18px rgba(61,242,255,.45);
+    --font:"Segoe UI","Kanit",system-ui,sans-serif;
+    --mono:"Consolas","SFMono-Regular",monospace;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    font-family:var(--font);
+    color:var(--txt);
+    background:
+      radial-gradient(1200px 700px at 80% -10%, rgba(180,120,255,.18), transparent 60%),
+      radial-gradient(900px 600px at -10% 20%, rgba(61,242,255,.14), transparent 55%),
+      linear-gradient(180deg,#04060f,#060a1c 60%,#04060f);
+    min-height:100vh;
+    overflow-x:hidden;
+  }
+  body::before{
+    content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+    background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+    background-size:44px 44px;
+    mask:radial-gradient(circle at 50% 30%,#000 30%,transparent 85%);
+    opacity:.6;
+  }
+  .scan{position:fixed;inset:0;pointer-events:none;z-index:1;
+    background:repeating-linear-gradient(0deg,rgba(61,242,255,.03) 0 2px,transparent 2px 4px);
+    animation:scan 8s linear infinite;opacity:.5}
+  @keyframes scan{from{background-position:0 0}to{background-position:0 100px}}
+  .wrap{position:relative;z-index:2;max-width:1080px;margin:0 auto;padding:22px 18px 80px}
+
+  /* Header */
+  header{text-align:center;margin-bottom:18px}
+  .badge{display:inline-block;font-family:var(--mono);font-size:11px;letter-spacing:3px;
+    color:var(--cyan);border:1px solid rgba(61,242,255,.4);border-radius:20px;padding:4px 14px;
+    text-transform:uppercase;box-shadow:var(--glow);background:rgba(61,242,255,.05)}
+  h1{margin:12px 0 4px;font-size:clamp(26px,5vw,44px);font-weight:800;letter-spacing:1px;
+    background:linear-gradient(92deg,#3df2ff,#b478ff 55%,#ff5cd0);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+    text-shadow:0 0 40px rgba(180,120,255,.35)}
+  .sub{color:var(--txt-dim);font-size:14px;letter-spacing:.5px}
+
+  /* Nav */
+  nav{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:20px 0 24px}
+  .tab{font-family:var(--mono);font-size:13px;letter-spacing:1px;cursor:pointer;
+    padding:9px 16px;border-radius:10px;border:1px solid rgba(72,132,255,.28);
+    background:rgba(10,20,48,.5);color:var(--txt-dim);transition:.2s;user-select:none}
+  .tab:hover{color:var(--cyan);border-color:rgba(61,242,255,.5)}
+  .tab.active{color:#04060f;background:linear-gradient(92deg,#3df2ff,#7ad9ff);
+    border-color:transparent;box-shadow:var(--glow);font-weight:700}
+
+  .panel{background:var(--panel);border:1px solid rgba(72,132,255,.24);border-radius:16px;
+    padding:22px;backdrop-filter:blur(6px);box-shadow:0 10px 40px rgba(0,0,0,.4),inset 0 0 0 1px rgba(255,255,255,.02)}
+  .view{display:none;animation:fade .35s ease}
+  .view.active{display:block}
+  @keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+  h2{font-size:20px;margin:0 0 4px;color:#eaf4ff;letter-spacing:.5px}
+  h2 .num{font-family:var(--mono);color:var(--cyan);margin-right:8px;font-size:16px}
+  h3{font-size:16px;color:var(--cyan);margin:22px 0 8px;letter-spacing:.5px}
+  p{line-height:1.7;color:var(--txt)}
+  .dim{color:var(--txt-dim)}
+  b,strong{color:#eaf4ff}
+  code,.k{font-family:var(--mono);color:var(--amber);background:rgba(255,200,87,.08);
+    padding:1px 7px;border-radius:6px;border:1px solid rgba(255,200,87,.18)}
+
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin:16px 0}
+  .card{background:rgba(6,12,32,.6);border:1px solid rgba(72,132,255,.2);border-radius:12px;padding:16px;
+    transition:.2s}
+  .card:hover{border-color:rgba(61,242,255,.45);transform:translateY(-3px);box-shadow:0 8px 24px rgba(61,242,255,.12)}
+  .card .icon{font-size:26px}
+  .card h4{margin:8px 0 4px;color:#eaf4ff;font-size:15px}
+  .card p{font-size:13px;margin:0;color:var(--txt-dim);line-height:1.6}
+
+  .formula{font-family:var(--mono);font-size:16px;text-align:center;padding:14px;margin:12px 0;
+    border-radius:12px;background:linear-gradient(180deg,rgba(61,242,255,.08),rgba(180,120,255,.06));
+    border:1px solid rgba(61,242,255,.3);color:#eaf4ff;letter-spacing:.5px}
+  .formula b{color:var(--cyan)}
+  .note{border-left:3px solid var(--purple);padding:10px 14px;margin:14px 0;
+    background:rgba(180,120,255,.07);border-radius:0 10px 10px 0;font-size:14px}
+
+  canvas{display:block;max-width:100%;border-radius:12px;background:rgba(2,6,20,.7);
+    border:1px solid rgba(72,132,255,.22)}
+
+  /* Lab controls */
+  .lab{display:grid;grid-template-columns:1fr;gap:18px}
+  @media(min-width:760px){.lab{grid-template-columns:1.3fr .9fr}}
+  .ctrl{margin:14px 0}
+  .ctrl label{display:flex;justify-content:space-between;font-family:var(--mono);font-size:13px;
+    color:var(--txt-dim);margin-bottom:6px}
+  .ctrl label b{color:var(--cyan);font-size:14px}
+  input[type=range]{-webkit-appearance:none;width:100%;height:6px;border-radius:6px;
+    background:linear-gradient(90deg,var(--cyan-dim),var(--purple));outline:none}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;border-radius:50%;
+    background:radial-gradient(circle at 35% 30%,#fff,#3df2ff);cursor:pointer;box-shadow:var(--glow);border:2px solid #04060f}
+  .readout{background:rgba(6,12,32,.7);border:1px solid rgba(72,132,255,.24);border-radius:12px;padding:16px}
+  .readout .row{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px dashed rgba(72,132,255,.18);
+    font-family:var(--mono);font-size:14px}
+  .readout .row:last-child{border-bottom:none}
+  .readout .row .val{color:var(--cyan);font-weight:700}
+  .readout .big{font-size:15px}
+  .readout .big .val{color:var(--green);font-size:20px;text-shadow:0 0 12px rgba(92,255,176,.5)}
+  .chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  .chip{font-family:var(--mono);font-size:12px;padding:6px 12px;border-radius:20px;cursor:pointer;
+    border:1px solid rgba(72,132,255,.3);color:var(--txt-dim);background:rgba(10,20,48,.5);transition:.15s}
+  .chip:hover{color:var(--cyan);border-color:var(--cyan)}
+  .chip.on{color:#04060f;background:var(--cyan);font-weight:700;border-color:transparent}
+
+  /* Buttons */
+  .btn{font-family:var(--mono);font-size:14px;letter-spacing:1px;cursor:pointer;border:none;
+    padding:11px 20px;border-radius:10px;color:#04060f;font-weight:700;
+    background:linear-gradient(92deg,#3df2ff,#7ad9ff);box-shadow:var(--glow);transition:.15s}
+  .btn:hover{transform:translateY(-2px);filter:brightness(1.1)}
+  .btn:active{transform:translateY(0)}
+  .btn.ghost{background:transparent;color:var(--cyan);border:1px solid rgba(61,242,255,.5);box-shadow:none}
+  .btn.ghost:hover{background:rgba(61,242,255,.1)}
+  .btn:disabled{opacity:.4;cursor:not-allowed;transform:none}
+
+  /* Challenge */
+  .hud{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:16px}
+  .hud .stat{font-family:var(--mono);font-size:13px;color:var(--txt-dim)}
+  .hud .stat b{color:var(--cyan);font-size:18px;margin-left:6px}
+  .levelbar{display:flex;gap:6px;flex-wrap:wrap}
+  .lv{font-family:var(--mono);font-size:11px;padding:5px 10px;border-radius:8px;
+    border:1px solid rgba(72,132,255,.3);color:var(--txt-dim)}
+  .lv.done{color:#04060f;background:var(--green);border-color:transparent;font-weight:700}
+  .lv.cur{color:var(--cyan);border-color:var(--cyan);box-shadow:var(--glow)}
+  .q{background:rgba(6,12,32,.6);border:1px solid rgba(72,132,255,.24);border-radius:14px;padding:20px;margin-top:8px}
+  .q .tag{font-family:var(--mono);font-size:11px;letter-spacing:1px;padding:3px 10px;border-radius:20px;
+    text-transform:uppercase}
+  .tag.easy{color:var(--green);border:1px solid var(--green)}
+  .tag.mid{color:var(--amber);border:1px solid var(--amber)}
+  .tag.hard{color:var(--pink);border:1px solid var(--pink)}
+  .tag.boss{color:#04060f;background:var(--red);font-weight:700}
+  .q .prompt{font-size:16px;line-height:1.7;margin:14px 0}
+  .answer{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:14px}
+  .answer input{font-family:var(--mono);font-size:16px;width:140px;padding:10px 12px;border-radius:10px;
+    background:rgba(2,6,20,.8);border:1px solid rgba(72,132,255,.35);color:var(--cyan);outline:none}
+  .answer input:focus{border-color:var(--cyan);box-shadow:var(--glow)}
+  .unit{font-family:var(--mono);color:var(--txt-dim)}
+  .feedback{margin-top:14px;padding:12px 16px;border-radius:10px;font-size:14px;line-height:1.6;display:none}
+  .feedback.ok{display:block;background:rgba(92,255,176,.1);border:1px solid rgba(92,255,176,.4);color:var(--green)}
+  .feedback.no{display:block;background:rgba(255,92,114,.1);border:1px solid rgba(255,92,114,.4);color:#ffb0bb}
+  .feedback .sol{color:var(--txt);margin-top:8px;font-family:var(--mono);font-size:13px}
+
+  .win{text-align:center;padding:30px}
+  .win .trophy{font-size:60px;filter:drop-shadow(0 0 20px rgba(255,200,87,.6))}
+  .footer{text-align:center;margin-top:30px;color:var(--txt-dim);font-family:var(--mono);font-size:12px;letter-spacing:1px}
+  .legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;font-family:var(--mono);color:var(--txt-dim);margin-top:10px}
+  .legend span{display:inline-flex;align-items:center;gap:6px}
+  .sw{width:14px;height:14px;border-radius:3px;display:inline-block}
+</style>
+</head>
+<body>
+<div class="scan"></div>
+<div class="wrap">
+
+  <header>
+    <div class="badge">◈ Kinematics Engine v2.6 ◈</div>
+    <h1>AREA // SCAN</h1>
+    <div class="sub">พื้นที่ใต้กราฟการเคลื่อนที่ · Physics Motion Lab</div>
+  </header>
+
+  <nav>
+    <div class="tab active" data-view="learn">◱ บทเรียน</div>
+    <div class="tab" data-view="lab">⚙ ห้องทดลอง</div>
+    <div class="tab" data-view="challenge">⚡ ภารกิจท้าทาย</div>
+  </nav>
+
+  <!-- ================= LEARN ================= -->
+  <section class="view active" id="learn">
+    <div class="panel">
+      <h2><span class="num">01</span>ทำไมพื้นที่ใต้กราฟถึงสำคัญ?</h2>
+      <p>ในการเคลื่อนที่ กราฟไม่ได้บอกแค่ "ค่า" ณ เวลาหนึ่ง แต่ <b>พื้นที่ใต้เส้นกราฟ</b> ยังซ่อนปริมาณทางฟิสิกส์ที่สำคัญเอาไว้ด้วย — เพราะพื้นที่คือการ "สะสม" ของแกนตั้งคูณแกนนอน</p>
+
+      <div class="cards">
+        <div class="card">
+          <div class="icon">🚀</div>
+          <h4>กราฟ v–t</h4>
+          <p>พื้นที่ใต้กราฟ <b>ความเร็ว–เวลา</b> = <b style="color:var(--green)">การกระจัด (s)</b><br>เพราะ ความเร็ว × เวลา = ระยะทาง</p>
+        </div>
+        <div class="card">
+          <div class="icon">📈</div>
+          <h4>กราฟ a–t</h4>
+          <p>พื้นที่ใต้กราฟ <b>ความเร่ง–เวลา</b> = <b style="color:var(--green)">ความเร็วที่เปลี่ยนไป (Δv)</b><br>เพราะ ความเร่ง × เวลา = ความเร็ว</p>
+        </div>
+        <div class="card">
+          <div class="icon">🧩</div>
+          <h4>เรขาคณิต</h4>
+          <p>แค่แบ่งพื้นที่เป็น <b>สี่เหลี่ยม</b> + <b>สามเหลี่ยม</b> + <b>คางหมู</b> ก็คำนวณได้โดยไม่ต้องใช้แคลคูลัส</p>
+        </div>
+      </div>
+
+      <h3>◆ สูตรพื้นที่ที่ต้องจำ</h3>
+      <div class="formula">สี่เหลี่ยมผืนผ้า &nbsp;=&nbsp; <b>กว้าง × ยาว</b> &nbsp;→&nbsp; ความเร็วคงที่: s = v · t</div>
+      <div class="formula">สามเหลี่ยม &nbsp;=&nbsp; <b>½ × ฐาน × สูง</b> &nbsp;→&nbsp; ออกตัวจากหยุดนิ่ง: s = ½ · t · v</div>
+      <div class="formula">สี่เหลี่ยมคางหมู &nbsp;=&nbsp; <b>½ × (ด้านคู่ขนานรวมกัน) × สูง</b> &nbsp;→&nbsp; s = ½ (u + v) · t</div>
+
+      <div class="note">💡 <b>เคล็ดลับ:</b> ถ้ากราฟ v–t เป็นเส้นตรงเฉียง พื้นที่ใต้กราฟจะเป็น "สี่เหลี่ยมคางหมู" เสมอ — และสูตรนี้ตรงกับสมการ <span class="k">s = ½(u+v)t</span> พอดี!</div>
+
+      <h3>◆ ดูตัวอย่างเคลื่อนไหว</h3>
+      <p class="dim">กราฟ v–t ด้านล่างแสดงวัตถุที่ออกตัวด้วยความเร็ว u แล้วเร่งจนถึง v พื้นที่สีฟ้าใต้กราฟคือ "การกระจัด" ลองกดปุ่มเพื่อดูการแบ่งพื้นที่</p>
+      <canvas id="demoCanvas" width="640" height="360"></canvas>
+      <div class="legend">
+        <span><i class="sw" style="background:rgba(61,242,255,.35)"></i>พื้นที่ = การกระจัด</span>
+        <span><i class="sw" style="background:var(--cyan)"></i>เส้นกราฟ v–t</span>
+        <span><i class="sw" style="background:var(--purple)"></i>เส้นแบ่งพื้นที่</span>
+      </div>
+      <div style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap">
+        <button class="btn" id="demoSplit">✂ แบ่งเป็น สี่เหลี่ยม + สามเหลี่ยม</button>
+        <button class="btn ghost" id="demoReset">↺ รีเซ็ต</button>
+      </div>
+      <div id="demoText" class="note" style="margin-top:16px">กราฟนี้: u = 4 m/s, v = 12 m/s, t = 6 s → พื้นที่คางหมู = ½(4+12)×6 = <b style="color:var(--green)">48 m</b></div>
+
+      <h3>◆ กรณีพิเศษ: ออกตัวจากหยุด → เร่งขึ้น → แล้ววิ่งคงที่</h3>
+      <p class="dim">เป็นรูปแบบที่พบบ่อยมาก เช่น รถออกจากไฟแดง กราฟ v–t จะมี <b>2 ช่วง</b>: ช่วงแรกเป็นเส้นเฉียงขึ้น (เร่ง) เกิดเป็น <b style="color:var(--purple)">สามเหลี่ยม</b> ช่วงที่สองเป็นเส้นตรงแนวนอน (ความเร็วคงที่) เกิดเป็น <b style="color:var(--cyan)">สี่เหลี่ยม</b> การกระจัดรวม = พื้นที่ทั้งสองส่วนบวกกัน</p>
+      <canvas id="demo2Canvas" width="640" height="360"></canvas>
+      <div class="legend">
+        <span><i class="sw" style="background:rgba(180,120,255,.4)"></i>ช่วงเร่ง = สามเหลี่ยม</span>
+        <span><i class="sw" style="background:rgba(61,242,255,.3)"></i>ช่วงคงที่ = สี่เหลี่ยม</span>
+      </div>
+      <div class="formula" style="margin-top:14px">s = <b>½ · t₁ · v_max</b> &nbsp;+&nbsp; <b>v_max · t₂</b> &nbsp;=&nbsp; สามเหลี่ยม + สี่เหลี่ยม</div>
+      <div class="note">ตัวอย่างในกราฟ: เร่งจากหยุดถึง 12 m/s ใน t₁ = 3 s แล้ววิ่งคงที่ 12 m/s อีก t₂ = 4 s<br>
+        → สามเหลี่ยม = ½×3×12 = 18 m · สี่เหลี่ยม = 12×4 = 48 m · <b style="color:var(--green)">รวม = 66 m</b></div>
+    </div>
+  </section>
+
+  <!-- ================= LAB ================= -->
+  <section class="view" id="lab">
+    <div class="panel">
+      <h2><span class="num">02</span>ห้องทดลอง — ปรับกราฟแล้วดูพื้นที่สด ๆ</h2>
+      <p class="dim">เลือกรูปแบบการเคลื่อนที่ แล้วเลื่อนสไลเดอร์ ระบบจะวาดกราฟ v–t และคำนวณพื้นที่ (การกระจัด) ให้ทันที พร้อมแสดงวิธีแบ่งรูป</p>
+
+      <div class="chips" style="margin-bottom:6px">
+        <div class="chip on" data-mode="single">◈ โหมดเส้นเดียว (u → v)</div>
+        <div class="chip" data-mode="combo">◈ โหมดเร่งแล้วคงที่ (2 ช่วง)</div>
+      </div>
+
+      <div class="lab">
+        <div>
+          <canvas id="labCanvas" width="640" height="400"></canvas>
+          <div class="legend">
+            <span><i class="sw" style="background:rgba(61,242,255,.3)"></i>สี่เหลี่ยม</span>
+            <span><i class="sw" style="background:rgba(180,120,255,.35)"></i>สามเหลี่ยม</span>
+          </div>
+        </div>
+        <div>
+          <!-- SINGLE mode controls -->
+          <div id="singleCtrls">
+            <div class="ctrl">
+              <label>ความเร็วต้น &nbsp; u <b><span id="u_v">4</span> m/s</b></label>
+              <input type="range" id="u" min="0" max="20" value="4" step="1">
+            </div>
+            <div class="ctrl">
+              <label>ความเร็วปลาย &nbsp; v <b><span id="v_v">14</span> m/s</b></label>
+              <input type="range" id="v" min="0" max="20" value="14" step="1">
+            </div>
+            <div class="ctrl">
+              <label>เวลา &nbsp; t <b><span id="t_v">6</span> s</b></label>
+              <input type="range" id="t" min="1" max="12" value="6" step="1">
+            </div>
+          </div>
+
+          <!-- COMBO mode controls -->
+          <div id="comboCtrls" style="display:none">
+            <div class="ctrl">
+              <label>ความเร็วสูงสุด &nbsp; v_max <b><span id="vm_v">12</span> m/s</b></label>
+              <input type="range" id="vm" min="2" max="20" value="12" step="1">
+            </div>
+            <div class="ctrl">
+              <label>เวลาเร่ง &nbsp; t₁ <b><span id="t1_v">3</span> s</b></label>
+              <input type="range" id="t1" min="1" max="8" value="3" step="1">
+            </div>
+            <div class="ctrl">
+              <label>เวลาช่วงคงที่ &nbsp; t₂ <b><span id="t2_v">4</span> s</b></label>
+              <input type="range" id="t2" min="1" max="8" value="4" step="1">
+            </div>
+          </div>
+
+          <div class="readout" id="labReadout"></div>
+
+          <div class="chips" id="singlePresets">
+            <div class="chip on" data-preset="tri">▷ ออกตัวจากหยุด</div>
+            <div class="chip" data-preset="const">▷ ความเร็วคงที่</div>
+            <div class="chip" data-preset="decel">▷ ชะลอลง</div>
+          </div>
+        </div>
+      </div>
+      <div class="note" id="labExplain" style="margin-top:18px"></div>
+    </div>
+  </section>
+
+  <!-- ================= CHALLENGE ================= -->
+  <section class="view" id="challenge">
+    <div class="panel">
+      <h2><span class="num">03</span>ภารกิจท้าทาย — จากง่ายไปยาก</h2>
+      <div class="hud">
+        <div class="stat">คะแนน<b id="score">0</b></div>
+        <div class="stat">ด่าน<b><span id="qnum">1</span>/8</b></div>
+        <div class="levelbar" id="levelbar"></div>
+      </div>
+      <div id="quizArea"></div>
+    </div>
+  </section>
+
+  <div class="footer">◈ AREA//SCAN · สร้างเพื่อฝึกทักษะฟิสิกส์การเคลื่อนที่ · พื้นที่ใต้กราฟ = ปริมาณสะสม ◈</div>
+</div>
+
+<script>
+/* ============ Navigation ============ */
+const tabs=document.querySelectorAll('.tab'),views=document.querySelectorAll('.view');
+tabs.forEach(t=>t.addEventListener('click',()=>{
+  tabs.forEach(x=>x.classList.remove('active'));views.forEach(x=>x.classList.remove('active'));
+  t.classList.add('active');document.getElementById(t.dataset.view).classList.add('active');
+  if(t.dataset.view==='lab') drawLab();
+  if(t.dataset.view==='learn'){drawDemo();drawDemo2();}
+}));
+
+/* ============ Graph drawing helpers ============ */
+const PAD={l:56,r:26,t:26,b:48};
+function niceStep(m){ if(m<=6)return 1; if(m<=12)return 2; if(m<=24)return 4; return 5; }
+function axes(ctx,W,H,vmaxX,vmaxY,xlab,ylab){
+  ctx.clearRect(0,0,W,H);
+  const gx0=PAD.l,gy0=H-PAD.b,gw=W-PAD.l-PAD.r,gh=H-PAD.t-PAD.b;
+  const xs=vmaxX<=12?1:2, ys=niceStep(vmaxY);
+  // grid + numeric ticks
+  ctx.strokeStyle='rgba(72,132,255,0.14)';ctx.lineWidth=1;
+  ctx.font='11px Consolas,monospace';ctx.fillStyle='#7a92c2';
+  ctx.textAlign='center';ctx.textBaseline='alphabetic';
+  for(let i=xs;i<=vmaxX+1e-9;i+=xs){const x=gx0+gw*i/vmaxX;
+    ctx.beginPath();ctx.moveTo(x,gy0);ctx.lineTo(x,PAD.t);ctx.stroke();
+    ctx.fillText(i,x,gy0+16);}
+  ctx.textAlign='right';
+  for(let i=ys;i<=vmaxY+1e-9;i+=ys){const y=gy0-gh*i/vmaxY;
+    ctx.beginPath();ctx.moveTo(gx0,y);ctx.lineTo(W-PAD.r,y);ctx.stroke();
+    ctx.fillText(i,gx0-8,y+4);}
+  // origin label
+  ctx.fillText('0',gx0-8,gy0+16);
+  // axes
+  ctx.strokeStyle='rgba(61,242,255,.7)';ctx.lineWidth=2;
+  ctx.beginPath();ctx.moveTo(gx0,PAD.t);ctx.lineTo(gx0,gy0);ctx.lineTo(W-PAD.r,gy0);ctx.stroke();
+  // arrows
+  ctx.fillStyle='rgba(61,242,255,.7)';
+  ctx.beginPath();ctx.moveTo(W-PAD.r,gy0);ctx.lineTo(W-PAD.r-10,gy0-5);ctx.lineTo(W-PAD.r-10,gy0+5);ctx.fill();
+  ctx.beginPath();ctx.moveTo(gx0,PAD.t);ctx.lineTo(gx0-5,PAD.t+10);ctx.lineTo(gx0+5,PAD.t+10);ctx.fill();
+  // axis titles
+  ctx.fillStyle='#8fa6d6';ctx.font='13px Consolas,monospace';
+  ctx.textAlign='center';ctx.fillText(xlab,W-PAD.r-28,gy0+34);
+  ctx.save();ctx.translate(15,PAD.t+42);ctx.rotate(-Math.PI/2);ctx.fillText(ylab,0,0);ctx.restore();
+  ctx.textAlign='left';ctx.textBaseline='alphabetic';
+  return {gx0,gy0,gw,gh};
+}
+function toXY(g,x,y,vmaxX,vmaxY){return [g.gx0+g.gw*x/vmaxX, g.gy0-g.gh*y/vmaxY];}
+/* dashed L-guide from point (tv,yv) to both axes + highlight tick values */
+function guide(ctx,g,vmX,vmY,tv,yv,opt){
+  opt=opt||{};
+  const p=toXY(g,tv,yv,vmX,vmY),ay=toXY(g,0,yv,vmX,vmY),ax=toXY(g,tv,0,vmX,vmY);
+  ctx.save();
+  ctx.setLineDash([3,4]);ctx.lineWidth=1;ctx.strokeStyle='rgba(255,255,255,.32)';
+  ctx.beginPath();ctx.moveTo(ay[0],ay[1]);ctx.lineTo(p[0],p[1]);ctx.lineTo(ax[0],ax[1]);ctx.stroke();
+  ctx.setLineDash([]);
+  // highlighted axis values (the numbers used to compute the area)
+  ctx.font='bold 12px Consolas,monospace';ctx.fillStyle=opt.color||'#5cffb0';
+  if(yv>0){ctx.textAlign='right';ctx.fillText(opt.yfmt!==undefined?opt.yfmt:yv,g.gx0-6,ay[1]+4);}
+  if(tv>0){ctx.textAlign='center';ctx.fillText(opt.xfmt!==undefined?opt.xfmt:tv,ax[0],ax[1]+17);}
+  ctx.textAlign='left';ctx.restore();
+}
+
+/* ---- generic multi-segment graph renderer (v-t / a-t) ---- */
+function drawSpec(canvas,spec){
+  const ctx=canvas.getContext('2d'),W=canvas.width,H=canvas.height;
+  const g=axes(ctx,W,H,spec.vmaxX,spec.vmaxY,spec.xlab||'t (s)',spec.ylab||'v (m/s)');
+  const P=(t,y)=>toXY(g,t,y,spec.vmaxX,spec.vmaxY);
+  const pts=spec.pts;
+  // fill under polyline down to axis
+  ctx.fillStyle=spec.fill||'rgba(61,242,255,.26)';
+  ctx.beginPath();
+  let s=P(pts[0][0],0);ctx.moveTo(s[0],s[1]);
+  pts.forEach(p=>{const q=P(p[0],p[1]);ctx.lineTo(q[0],q[1]);});
+  let e=P(pts[pts.length-1][0],0);ctx.lineTo(e[0],e[1]);ctx.closePath();ctx.fill();
+  // vertical divider lines at interior break points
+  ctx.strokeStyle='rgba(180,120,255,.55)';ctx.lineWidth=1;ctx.setLineDash([4,4]);
+  for(let i=1;i<pts.length-1;i++){const a=P(pts[i][0],pts[i][1]),b=P(pts[i][0],0);
+    ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.stroke();}
+  ctx.setLineDash([]);
+  // main line
+  ctx.strokeStyle='#3df2ff';ctx.lineWidth=3;ctx.shadowColor='#3df2ff';ctx.shadowBlur=8;
+  ctx.beginPath();pts.forEach((p,i)=>{const q=P(p[0],p[1]);i?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1]);});
+  ctx.stroke();ctx.shadowBlur=0;
+  // coordinate guides to axes (marks the numbers used for the area)
+  pts.forEach(p=>{if(p[0]>0||p[1]>0) guide(ctx,g,spec.vmaxX,spec.vmaxY,p[0],p[1]);});
+  // nodes
+  ctx.font='11px Consolas,monospace';
+  pts.forEach(p=>{const q=P(p[0],p[1]);
+    ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(q[0],q[1],3.5,0,7);ctx.fill();});
+  // optional area label
+  if(spec.label){ctx.fillStyle='#cfe4ff';ctx.font='13px Consolas';ctx.fillText(spec.label,g.gx0+g.gw*0.32,g.gy0-g.gh*0.5);}
+}
+
+/* ============ Learn demo ============ */
+let demoState=0;
+function drawDemo(){
+  const c=document.getElementById('demoCanvas'),ctx=c.getContext('2d');
+  const W=c.width,H=c.height,u=4,v=12,t=6,vmaxX=8,vmaxY=16;
+  const g=axes(ctx,W,H,vmaxX,vmaxY,'t (s)','v (m/s)');
+  const [x0,y0]=toXY(g,0,u,vmaxX,vmaxY),[x1,y1]=toXY(g,t,v,vmaxX,vmaxY),[xb,yb]=toXY(g,t,0,vmaxX,vmaxY),[xa,ya]=toXY(g,0,0,vmaxX,vmaxY);
+  if(demoState===0){
+    ctx.fillStyle='rgba(61,242,255,.28)';
+    ctx.beginPath();ctx.moveTo(xa,ya);ctx.lineTo(x0,y0);ctx.lineTo(x1,y1);ctx.lineTo(xb,yb);ctx.closePath();ctx.fill();
+  }else{
+    // rectangle u*t
+    const [rx,ry]=toXY(g,t,u,vmaxX,vmaxY);
+    ctx.fillStyle='rgba(61,242,255,.28)';
+    ctx.beginPath();ctx.moveTo(xa,ya);ctx.lineTo(x0,y0);ctx.lineTo(rx,ry);ctx.lineTo(xb,yb);ctx.closePath();ctx.fill();
+    // triangle
+    ctx.fillStyle='rgba(180,120,255,.4)';
+    ctx.beginPath();ctx.moveTo(x0,y0);ctx.lineTo(x1,y1);ctx.lineTo(rx,ry);ctx.closePath();ctx.fill();
+    ctx.strokeStyle='rgba(180,120,255,.9)';ctx.lineWidth=1.5;ctx.setLineDash([5,4]);
+    ctx.beginPath();ctx.moveTo(x0,y0);ctx.lineTo(rx,ry);ctx.stroke();ctx.setLineDash([]);
+    ctx.fillStyle='#b478ff';ctx.font='12px Consolas';ctx.fillText('สี่เหลี่ยม 24',x0+40,ry-8);
+    ctx.fillText('สามเหลี่ยม 24',x0+30,y0+18);
+  }
+  // coordinate guides: u on y-axis, and (t,v)
+  guide(ctx,g,vmaxX,vmaxY,0,u);
+  guide(ctx,g,vmaxX,vmaxY,t,v);
+  // line
+  ctx.strokeStyle='#3df2ff';ctx.lineWidth=3;ctx.shadowColor='#3df2ff';ctx.shadowBlur=12;
+  ctx.beginPath();ctx.moveTo(x0,y0);ctx.lineTo(x1,y1);ctx.stroke();ctx.shadowBlur=0;
+  // points
+  [[x0,y0,'u=4'],[x1,y1,'v=12']].forEach(p=>{
+    ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(p[0],p[1],4,0,7);ctx.fill();
+    ctx.fillStyle='#cfe4ff';ctx.font='12px Consolas';ctx.fillText(p[2],p[0]+8,p[1]-8);
+  });
+}
+document.getElementById('demoSplit').onclick=()=>{demoState=1;drawDemo();
+  document.getElementById('demoText').innerHTML='แบ่งเป็น 2 ส่วน: สี่เหลี่ยม (4×6=24) + สามเหลี่ยม (½×6×8=24) = <b style="color:var(--green)">48 m</b> เท่ากับสูตรคางหมูพอดี!';};
+document.getElementById('demoReset').onclick=()=>{demoState=0;drawDemo();
+  document.getElementById('demoText').innerHTML='กราฟนี้: u = 4 m/s, v = 12 m/s, t = 6 s → พื้นที่คางหมู = ½(4+12)×6 = <b style="color:var(--green)">48 m</b>';};
+
+/* ---- two-phase demo: rest -> accelerate -> constant ---- */
+function drawDemo2(){
+  const c=document.getElementById('demo2Canvas'),ctx=c.getContext('2d'),W=c.width,H=c.height;
+  const vmaxX=8,vmaxY=16,vmax=12,t1=3,t2=4;
+  const g=axes(ctx,W,H,vmaxX,vmaxY,'t (s)','v (m/s)');
+  const P=(t,y)=>toXY(g,t,y,vmaxX,vmaxY);
+  // triangle (accel phase)
+  ctx.fillStyle='rgba(180,120,255,.4)';
+  let a=P(0,0),b=P(t1,vmax),c2=P(t1,0);
+  ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.lineTo(c2[0],c2[1]);ctx.closePath();ctx.fill();
+  // rectangle (constant phase)
+  ctx.fillStyle='rgba(61,242,255,.3)';
+  let d=P(t1+t2,vmax),e=P(t1+t2,0);
+  ctx.beginPath();ctx.moveTo(c2[0],c2[1]);ctx.lineTo(b[0],b[1]);ctx.lineTo(d[0],d[1]);ctx.lineTo(e[0],e[1]);ctx.closePath();ctx.fill();
+  // divider
+  ctx.strokeStyle='rgba(180,120,255,.6)';ctx.setLineDash([4,4]);ctx.lineWidth=1;
+  ctx.beginPath();ctx.moveTo(b[0],b[1]);ctx.lineTo(c2[0],c2[1]);ctx.stroke();ctx.setLineDash([]);
+  // coordinate guides: v_max on y-axis, t1 and t1+t2 on x-axis
+  guide(ctx,g,vmaxX,vmaxY,t1,vmax);
+  guide(ctx,g,vmaxX,vmaxY,t1+t2,vmax);
+  // line
+  ctx.strokeStyle='#3df2ff';ctx.lineWidth=3;ctx.shadowColor='#3df2ff';ctx.shadowBlur=10;
+  ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.lineTo(d[0],d[1]);ctx.stroke();ctx.shadowBlur=0;
+  // labels
+  ctx.fillStyle='#b478ff';ctx.font='12px Consolas';ctx.fillText('สามเหลี่ยม 18',a[0]+26,c2[1]-10);
+  ctx.fillStyle='#3df2ff';ctx.fillText('สี่เหลี่ยม 48',c2[0]+40,d[1]+22);
+  [[b,'v=12'],[d,'t=7s']].forEach(p=>{ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(p[0][0],p[0][1],4,0,7);ctx.fill();
+    ctx.fillStyle='#cfe4ff';ctx.fillText(p[1],p[0][0]+6,p[0][1]-8);});
+}
+
+/* ============ Lab ============ */
+let labMode='single';
+const uS=document.getElementById('u'),vS=document.getElementById('v'),tS=document.getElementById('t');
+const vmS=document.getElementById('vm'),t1S=document.getElementById('t1'),t2S=document.getElementById('t2');
+
+function drawLab(){ labMode==='single'?drawSingle():drawCombo(); }
+
+function drawSingle(){
+  const u=+uS.value,v=+vS.value,t=+tS.value;
+  document.getElementById('u_v').textContent=u;
+  document.getElementById('v_v').textContent=v;
+  document.getElementById('t_v').textContent=t;
+  const c=document.getElementById('labCanvas'),ctx=c.getContext('2d'),W=c.width,H=c.height;
+  const vmaxX=12,vmaxY=20;
+  const g=axes(ctx,W,H,vmaxX,vmaxY,'t (s)','v (m/s)');
+  const lo=Math.min(u,v);
+  const [xa,ya]=toXY(g,0,0,vmaxX,vmaxY),[xb,yb]=toXY(g,t,0,vmaxX,vmaxY);
+  const [p0x,p0y]=toXY(g,0,u,vmaxX,vmaxY),[p1x,p1y]=toXY(g,t,v,vmaxX,vmaxY);
+  const [rlx,rly]=toXY(g,0,lo,vmaxX,vmaxY),[rrx,rry]=toXY(g,t,lo,vmaxX,vmaxY);
+  ctx.fillStyle='rgba(61,242,255,.26)';
+  ctx.beginPath();ctx.moveTo(xa,ya);ctx.lineTo(rlx,rly);ctx.lineTo(rrx,rry);ctx.lineTo(xb,yb);ctx.closePath();ctx.fill();
+  ctx.fillStyle='rgba(180,120,255,.34)';
+  ctx.beginPath();ctx.moveTo(rlx,rly);ctx.lineTo(p0x,p0y);ctx.lineTo(p1x,p1y);ctx.lineTo(rrx,rry);ctx.closePath();ctx.fill();
+  // coordinate guides: u, v on y-axis · t on x-axis
+  guide(ctx,g,vmaxX,vmaxY,0,u);
+  guide(ctx,g,vmaxX,vmaxY,t,v);
+  ctx.strokeStyle='#3df2ff';ctx.lineWidth=3;ctx.shadowColor='#3df2ff';ctx.shadowBlur=10;
+  ctx.beginPath();ctx.moveTo(p0x,p0y);ctx.lineTo(p1x,p1y);ctx.stroke();ctx.shadowBlur=0;
+  [[p0x,p0y,'u='+u],[p1x,p1y,'v='+v]].forEach(p=>{
+    ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(p[0],p[1],4,0,7);ctx.fill();
+    ctx.fillStyle='#cfe4ff';ctx.font='12px Consolas';ctx.fillText(p[2],p[0]+6,p[1]-8);
+  });
+  const rect=lo*t, tri=0.5*t*Math.abs(v-u), area=0.5*(u+v)*t, acc=(v-u)/t;
+  document.getElementById('labReadout').innerHTML=`
+    <div class="row"><span>สี่เหลี่ยม u·t</span><span class="val">${rect.toFixed(0)}</span></div>
+    <div class="row"><span>สามเหลี่ยม ½·t·Δv</span><span class="val">${tri.toFixed(0)}</span></div>
+    <div class="row"><span>ความเร่ง a = Δv/t</span><span class="val">${acc.toFixed(2)} m/s²</span></div>
+    <div class="row big"><span>การกระจัด s = พื้นที่รวม</span><span class="val">${area.toFixed(0)} m</span></div>`;
+  let ex;
+  if(u===v) ex=`ความเร็วคงที่ที่ ${u} m/s → พื้นที่เป็นสี่เหลี่ยมล้วน: s = v·t = ${u}×${t} = <b style="color:var(--green)">${area.toFixed(0)} m</b>`;
+  else if(v>u) ex=`เร่งขึ้น: a = +${acc.toFixed(2)} m/s² · พื้นที่ = สี่เหลี่ยม(${rect}) + สามเหลี่ยม(${tri}) = <b style="color:var(--green)">${area.toFixed(0)} m</b>`;
+  else ex=`ชะลอลง: a = ${acc.toFixed(2)} m/s² · พื้นที่คางหมู = ½(${u}+${v})×${t} = <b style="color:var(--green)">${area.toFixed(0)} m</b>`;
+  document.getElementById('labExplain').innerHTML=ex;
+}
+
+function drawCombo(){
+  const vmax=+vmS.value,t1=+t1S.value,t2=+t2S.value;
+  document.getElementById('vm_v').textContent=vmax;
+  document.getElementById('t1_v').textContent=t1;
+  document.getElementById('t2_v').textContent=t2;
+  const c=document.getElementById('labCanvas'),ctx=c.getContext('2d'),W=c.width,H=c.height;
+  const vmaxX=16,vmaxY=20;
+  const g=axes(ctx,W,H,vmaxX,vmaxY,'t (s)','v (m/s)');
+  const P=(t,y)=>toXY(g,t,y,vmaxX,vmaxY);
+  const O=P(0,0),A=P(t1,vmax),Ab=P(t1,0),B=P(t1+t2,vmax),Bb=P(t1+t2,0);
+  // triangle (accel)
+  ctx.fillStyle='rgba(180,120,255,.34)';
+  ctx.beginPath();ctx.moveTo(O[0],O[1]);ctx.lineTo(A[0],A[1]);ctx.lineTo(Ab[0],Ab[1]);ctx.closePath();ctx.fill();
+  // rectangle (constant)
+  ctx.fillStyle='rgba(61,242,255,.26)';
+  ctx.beginPath();ctx.moveTo(Ab[0],Ab[1]);ctx.lineTo(A[0],A[1]);ctx.lineTo(B[0],B[1]);ctx.lineTo(Bb[0],Bb[1]);ctx.closePath();ctx.fill();
+  // divider
+  ctx.strokeStyle='rgba(180,120,255,.6)';ctx.setLineDash([4,4]);ctx.lineWidth=1;
+  ctx.beginPath();ctx.moveTo(A[0],A[1]);ctx.lineTo(Ab[0],Ab[1]);ctx.stroke();ctx.setLineDash([]);
+  // coordinate guides: v_max on y-axis · t₁ and t₁+t₂ on x-axis
+  guide(ctx,g,vmaxX,vmaxY,t1,vmax);
+  guide(ctx,g,vmaxX,vmaxY,t1+t2,vmax);
+  // line
+  ctx.strokeStyle='#3df2ff';ctx.lineWidth=3;ctx.shadowColor='#3df2ff';ctx.shadowBlur=10;
+  ctx.beginPath();ctx.moveTo(O[0],O[1]);ctx.lineTo(A[0],A[1]);ctx.lineTo(B[0],B[1]);ctx.stroke();ctx.shadowBlur=0;
+  [[A,'v='+vmax],[B,'t='+(t1+t2)+'s']].forEach(p=>{ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(p[0][0],p[0][1],4,0,7);ctx.fill();
+    ctx.fillStyle='#cfe4ff';ctx.font='12px Consolas';ctx.fillText(p[1],p[0][0]+6,p[0][1]-8);});
+  const tri=0.5*t1*vmax, rect=vmax*t2, area=tri+rect, acc=vmax/t1;
+  document.getElementById('labReadout').innerHTML=`
+    <div class="row"><span>ช่วงเร่ง (สามเหลี่ยม) ½·t₁·v</span><span class="val">${tri.toFixed(0)}</span></div>
+    <div class="row"><span>ช่วงคงที่ (สี่เหลี่ยม) v·t₂</span><span class="val">${rect.toFixed(0)}</span></div>
+    <div class="row"><span>ความเร่งช่วงแรก a = v/t₁</span><span class="val">${acc.toFixed(2)} m/s²</span></div>
+    <div class="row big"><span>การกระจัดรวม s</span><span class="val">${area.toFixed(0)} m</span></div>`;
+  document.getElementById('labExplain').innerHTML=
+    `ออกตัวจากหยุด เร่งถึง ${vmax} m/s ใน ${t1}s (a=${acc.toFixed(2)} m/s²) แล้ววิ่งคงที่อีก ${t2}s<br>
+     s = สามเหลี่ยม(${tri.toFixed(0)}) + สี่เหลี่ยม(${rect}) = <b style="color:var(--green)">${area.toFixed(0)} m</b>`;
+}
+
+// mode toggle
+document.querySelectorAll('.chip[data-mode]').forEach(ch=>ch.addEventListener('click',()=>{
+  document.querySelectorAll('.chip[data-mode]').forEach(c=>c.classList.remove('on'));ch.classList.add('on');
+  labMode=ch.dataset.mode;
+  document.getElementById('singleCtrls').style.display=labMode==='single'?'block':'none';
+  document.getElementById('comboCtrls').style.display=labMode==='combo'?'block':'none';
+  document.getElementById('singlePresets').style.display=labMode==='single'?'flex':'none';
+  drawLab();
+}));
+// single sliders + presets
+[uS,vS,tS].forEach(s=>s.addEventListener('input',()=>{drawLab();document.querySelectorAll('.chip[data-preset]').forEach(c=>c.classList.remove('on'));}));
+[vmS,t1S,t2S].forEach(s=>s.addEventListener('input',drawLab));
+document.querySelectorAll('.chip[data-preset]').forEach(ch=>ch.addEventListener('click',()=>{
+  document.querySelectorAll('.chip[data-preset]').forEach(c=>c.classList.remove('on'));ch.classList.add('on');
+  const p=ch.dataset.preset;
+  if(p==='tri'){uS.value=0;vS.value=16;tS.value=8;}
+  if(p==='const'){uS.value=10;vS.value=10;tS.value=6;}
+  if(p==='decel'){uS.value=18;vS.value=6;tS.value=6;}
+  drawLab();
+}));
+
+/* ============ Challenge ============ */
+const QUESTIONS=[
+  {lv:'easy',tag:'EASY',
+   prompt:'รถคันหนึ่งวิ่งด้วย <b>ความเร็วคงที่ 8 m/s</b> เป็นเวลา 5 วินาที จากกราฟ v–t พื้นที่ใต้กราฟ (การกระจัด) มีค่าเท่าไร?',
+   ans:40,unit:'m',
+   graph:{pts:[[0,8],[5,8]],vmaxX:6,vmaxY:10},
+   sol:'ความเร็วคงที่ → พื้นที่เป็นสี่เหลี่ยม = v·t = 8×5 = 40 m'},
+  {lv:'easy',tag:'EASY',
+   prompt:'วัตถุออกตัวจาก<b>หยุดนิ่ง</b> แล้วเร่งเป็นเส้นตรงจนมีความเร็ว 10 m/s ในเวลา 4 s พื้นที่ใต้กราฟ v–t เท่ากับเท่าใด?',
+   ans:20,unit:'m',
+   graph:{pts:[[0,0],[4,10]],vmaxX:5,vmaxY:12},
+   sol:'เป็นรูปสามเหลี่ยม = ½ × ฐาน × สูง = ½ × 4 × 10 = 20 m'},
+  {lv:'mid',tag:'MEDIUM',
+   prompt:'รถเริ่มต้นด้วยความเร็ว <b>u = 6 m/s</b> เร่งจนเป็น <b>v = 18 m/s</b> ในเวลา 6 s จงหาการกระจัด (พื้นที่คางหมู)',
+   ans:72,unit:'m',
+   graph:{pts:[[0,6],[6,18]],vmaxX:7,vmaxY:20},
+   sol:'คางหมู = ½(u+v)·t = ½(6+18)×6 = ½×24×6 = 72 m'},
+  {lv:'mid',tag:'MEDIUM',
+   prompt:'จากกราฟ <b>a–t</b>: ความเร่งคงที่ 3 m/s² เป็นเวลา 5 s พื้นที่ใต้กราฟ a–t คือความเร็วที่เปลี่ยนไป (Δv) เท่ากับเท่าใด?',
+   ans:15,unit:'m/s',
+   graph:{pts:[[0,3],[5,3]],vmaxX:6,vmaxY:6,ylab:'a (m/s²)',fill:'rgba(255,200,87,.24)'},
+   sol:'พื้นที่ใต้กราฟ a–t = Δv = a·t = 3×5 = 15 m/s'},
+  {lv:'mid',tag:'MEDIUM',
+   prompt:'วัตถุชะลอความเร็วจาก <b>20 m/s เหลือ 8 m/s</b> ในเวลา 4 s จงหาการกระจัดจากพื้นที่ใต้กราฟ v–t',
+   ans:56,unit:'m',
+   graph:{pts:[[0,20],[4,8]],vmaxX:5,vmaxY:22},
+   sol:'คางหมู = ½(20+8)×4 = ½×28×4 = 56 m'},
+  {lv:'hard',tag:'HARD',
+   prompt:'กราฟ v–t มี 2 ช่วง: ช่วงแรกวิ่งคงที่ 12 m/s นาน 4 s จากนั้นเร่งเป็น 20 m/s ในอีก 4 s จงหาการกระจัดรวม (พื้นที่รวมทั้งสองช่วง)',
+   ans:112,unit:'m',
+   graph:{pts:[[0,12],[4,12],[8,20]],vmaxX:9,vmaxY:22},
+   sol:'ช่วง1 สี่เหลี่ยม =12×4=48 · ช่วง2 คางหมู =½(12+20)×4=64 · รวม = 48+64 = 112 m'},
+  {lv:'hard',tag:'HARD',
+   prompt:'วัตถุออกตัวจากหยุด เร่งขึ้นถึง 15 m/s ใน 3 s แล้ววิ่งคงที่ 15 m/s อีก 5 s สุดท้ายเบรกจนหยุดใน 2 s จงหาการกระจัดรวม',
+   ans:112.5,unit:'m',
+   graph:{pts:[[0,0],[3,15],[8,15],[10,0]],vmaxX:11,vmaxY:18},
+   sol:'สามเหลี่ยม ½×3×15=22.5 · สี่เหลี่ยม 15×5=75 · สามเหลี่ยม ½×2×15=15 · รวม =22.5+75+15 = 112.5 m'},
+  {lv:'boss',tag:'BOSS',
+   prompt:'⚡ ภารกิจสุดท้าย: กราฟ <b>a–t</b> แสดงความเร่ง 4 m/s² คงที่นาน 5 s วัตถุเริ่มจาก u = 2 m/s หา (1) ความเร็วปลาย จากพื้นที่ใต้ a–t แล้วใช้หา (2) <b>การกระจัด</b> จากพื้นที่ใต้ v–t ตอบเป็นการกระจัด',
+   ans:60,unit:'m',
+   graph:{pts:[[0,4],[5,4]],vmaxX:6,vmaxY:6,ylab:'a (m/s²)',fill:'rgba(255,92,208,.2)'},
+   sol:'Δv = พื้นที่ a–t = 4×5 = 20 → v = 2+20 = 22 m/s · s = ½(u+v)t = ½(2+22)×5 = ½×24×5 = 60 m'},
+];
+let qi=0,score=0;
+function renderLevelbar(){
+  const bar=document.getElementById('levelbar');bar.innerHTML='';
+  QUESTIONS.forEach((q,i)=>{
+    const el=document.createElement('div');el.className='lv'+(i<qi?' done':i===qi?' cur':'');
+    el.textContent=i+1;bar.appendChild(el);
+  });
+}
+function renderQuestion(){
+  document.getElementById('score').textContent=score;
+  document.getElementById('qnum').textContent=Math.min(qi+1,QUESTIONS.length);
+  renderLevelbar();
+  const area=document.getElementById('quizArea');
+  if(qi>=QUESTIONS.length){
+    area.innerHTML=`<div class="win"><div class="trophy">🏆</div>
+      <h2 style="margin:14px 0">ภารกิจสำเร็จ!</h2>
+      <p>คุณผ่านทุกด่านแล้ว คะแนนรวม <b style="color:var(--green);font-size:24px">${score}</b> / ${QUESTIONS.length*10}</p>
+      <p class="dim">${score===QUESTIONS.length*10?'สุดยอด! ตอบถูกหมดตั้งแต่ครั้งแรก 🌟':'เยี่ยมมาก ลองเล่นอีกรอบเพื่อทำคะแนนเต็ม'}</p>
+      <button class="btn" onclick="restart()">↻ เล่นอีกครั้ง</button></div>`;
+    return;
+  }
+  const q=QUESTIONS[qi];
+  area.innerHTML=`<div class="q">
+    <span class="tag ${q.lv}">${q.tag} · ด่าน ${qi+1}</span>
+    <div class="prompt">${q.prompt}</div>
+    <canvas id="qCanvas" width="560" height="280" style="margin:6px auto 4px"></canvas>
+    <div class="answer">
+      <span class="unit">คำตอบ =</span>
+      <input type="number" id="ansInput" step="any" placeholder="?" autocomplete="off">
+      <span class="unit">${q.unit}</span>
+      <button class="btn" id="checkBtn">✓ ตรวจคำตอบ</button>
+    </div>
+    <div class="feedback" id="fb"></div>
+  </div>`;
+  drawSpec(document.getElementById('qCanvas'),q.graph);
+  const inp=document.getElementById('ansInput');inp.focus();
+  const check=()=>{
+    const val=parseFloat(inp.value);const fb=document.getElementById('fb');
+    if(isNaN(val)){fb.className='feedback no';fb.innerHTML='กรุณาใส่ตัวเลขก่อนนะ';return;}
+    if(Math.abs(val-q.ans)<0.51){
+      score+=inp.dataset.tried?5:10;
+      fb.className='feedback ok';
+      fb.innerHTML=`✓ ถูกต้อง! +${inp.dataset.tried?5:10} คะแนน<div class="sol">${q.sol}</div>
+        <button class="btn" style="margin-top:12px" id="nextBtn">→ ด่านถัดไป</button>`;
+      document.getElementById('checkBtn').disabled=true;inp.disabled=true;
+      document.getElementById('nextBtn').onclick=()=>{qi++;renderQuestion();};
+      document.getElementById('nextBtn').focus();
+    }else{
+      inp.dataset.tried='1';
+      fb.className='feedback no';
+      fb.innerHTML=`✗ ยังไม่ถูก ลองคิดใหม่อีกครั้ง (คำใบ้: แบ่งพื้นที่เป็นสี่เหลี่ยม/สามเหลี่ยม/คางหมู)`;
+    }
+  };
+  document.getElementById('checkBtn').onclick=check;
+  inp.addEventListener('keydown',e=>{if(e.key==='Enter')check();});
+}
+function restart(){qi=0;score=0;renderQuestion();}
+
+/* init */
+drawDemo();drawDemo2();drawLab();renderQuestion();
+</script>
+</body>
+</html>
